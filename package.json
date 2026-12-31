@@ -1,0 +1,38 @@
+{
+  "name": "@similie/command-center-sdk",
+  "version": "0.1.0",
+  "description": "Work with a Hyphen Command Center fleet from your own programs",
+  "keywords": ["hyphen", "iot", "devices", "sensors", "fleet", "mqtt"],
+  "license": "MIT",
+  "author": "Similie",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/similie/command-center-sdk.git"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.20.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && tsc -p test && node --test \"test/*.test.ts\"",
+    "prepublishOnly": "rm -rf dist && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}
