@@ -2,7 +2,7 @@
 
 Work with a [Hyphen Command Center](https://github.com/similie/hyphen-command-center) fleet
 from your own programs, in TypeScript or JavaScript: its sites, its devices, what they
-measured, and what is wrong with them.
+measured, what is wrong with them, and what happens right now.
 
 It needs Node.js 22 or later and Command Center 2.3.0 or later, and it brings no other
 packages with it.
@@ -104,6 +104,79 @@ Or take it in parts, and keep the place yourself:
 const { items, next } = await gauge.readings({ order: "oldest" }).page(cursor);
 ```
 
+## Listen
+
+Your program hears of what happens, a moment after it does:
+
+```ts
+const listener = hyphen
+  .listen("river-alerts", { site: "River North" })
+  .on("reading", async (reading) => {
+    await save(reading);
+  })
+  .on("offline", async (device) => {
+    await tell(`${device.name} was last heard at ${device.heardAt}`);
+  });
+
+process.once("SIGTERM", () => listener.stop());
+```
+
+| Event | What your function gets |
+| --- | --- |
+| `reading` | a reading, as above. Also the ones that came in late |
+| `heartbeat` | the same, with what the device says about itself in `content`, such as its battery |
+| `offline` | a device that was silent for longer than its profile allows, usually 15 minutes |
+| `online` | a device that speaks again. Hyphen looks for these two once a minute |
+| `problem` | a problem that started, or that ended when `endedAt` is there |
+
+The filter takes a `site`, a `profile`, a `device` or a `highlight`, by name or `id`. Without one
+it is everything that the key may see. With a highlight, only readings with a value of it come.
+
+**Hyphen remembers the place.** The name, here `river-alerts`, is yours to choose. The first
+time, it starts from now on. After that, Hyphen knows how far your program got under this name.
+When the program or the connection stops for a while, it goes on right there and first gets what
+it missed. So give every program a name of its own. When two use the same one, the older one stops
+with an error.
+
+**One after another.** Events come in the order in which they happened, and the next one waits
+until your function returns. Give back a promise (or use `async`), or your program counts as done
+too early. When your function fails, the same event comes again after a while, until it works, and
+those behind it wait. If you would rather leave one out, catch the error yourself.
+
+**It can come twice, but it is never left out.** When a program stops in the middle, the last few
+events come again. Each has an `id` that stays the same, and so does a reading:
+
+```ts
+.on("reading", async (reading, event) => {
+  await db.query("insert into readings (id, …) values ($1, …) on conflict do nothing", [reading.id]);
+});
+```
+
+**Kept for 30 days.** After a longer break, what is older is gone. Then your program hears of a
+gap, and can read the readings of that time:
+
+```ts
+.on("gap", async ({ from, to }) => {
+  for await (const reading of hyphen.device("Upper gauge").readings({ from, to, order: "oldest" })) await save(reading);
+})
+```
+
+**When there is trouble.** It tries again by itself for as long as it takes, whether Hyphen can't
+be reached or your own function fails. To know about it, add `error`. Without that it writes them
+to the console.
+
+```ts
+.on("error", (error, { event, stopped }) => log(error, event?.id, stopped))
+```
+
+`stopped` is true when trying again is no use, such as with a key that ended or a site that isn't
+there. If nothing handles that, the program ends with this error, because nobody would notice a
+program that doesn't hear anything any more.
+
+`await listener.stop()` lets your function finish the event that it is at, and tells Hyphen.
+`hyphen.listeners.list()` says which names this key listens with and which one is behind, and
+`hyphen.listeners.end(name)` forgets one. A name that isn't used for a year is forgotten too.
+
 ## When something goes wrong
 
 Everything that fails is a `HyphenError`. Its `message` says what to do, and its `status` is
@@ -122,7 +195,8 @@ try {
 
 When Hyphen can't be reached for a moment, such as during an update, it tries again by itself:
 4 times, and each time after a longer wait. `new Hyphen({ …, retries: 0, timeout: 5000 })`
-changes that. An app can ask 600 times a minute. After that it waits as long as Hyphen says.
+changes that. An app can ask 600 times a minute, and listening has a count of its own. After that it
+waits as long as Hyphen says.
 
 ## Without the SDK
 
@@ -145,6 +219,17 @@ curl -H "Authorization: Bearer $HYPHEN_KEY" "https://hyphen.example.org/api/apps
 The ones with a `limit` answer with `{ "items": […], "next": "…" }`. Send `next` as `cursor` for the
 part after it. It is `null` at the end. What is in the answers is in [`src/types.ts`](src/types.ts).
 
+To listen, ask again and again with `POST /listeners/<name>`. Hyphen answers as soon as something
+happens, or after `wait` seconds with nothing:
+
+```json
+{ "by": "a text that this run made up", "kinds": ["reading", "offline"], "site": "River North", "wait": 25 }
+```
+
+The answer is `{ "events": […], "place": "…", "gap": null }`. Once your program is done with all of them,
+send the `place` as `done` with the next question. Until then the same ones come again. The `id` of an
+event is a place too. `GET /listeners` has all names, and `DELETE /listeners/<name>` forgets one.
+
 ## Examples
 
 In [`examples`](examples). To try one from a copy of this repository:
@@ -153,6 +238,9 @@ In [`examples`](examples). To try one from a copy of this repository:
 pnpm install && pnpm build
 HYPHEN_URL=https://hyphen.example.org HYPHEN_KEY=… node examples/look.mjs
 ```
+
+`look.mjs` shows the fleet, `export.mjs` writes all readings of a device to a file, and `listen.mjs` prints
+what happens.
 
 ## Working on it
 

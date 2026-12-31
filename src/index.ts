@@ -1,10 +1,24 @@
 import { Http, type Query, type Settings } from "./http.ts";
 import { List } from "./list.ts";
-import type { About, Device, DeviceDetails, Highlight, Latest, Page, Problem, Profile, Reading, Site } from "./types.ts";
+import { Listener, type ListenFilter } from "./listen.ts";
+import type {
+  About,
+  Device,
+  DeviceDetails,
+  Highlight,
+  Latest,
+  ListenerInfo,
+  Page,
+  Problem,
+  Profile,
+  Reading,
+  Site,
+} from "./types.ts";
 
 export { HyphenError } from "./error.ts";
 export type { Settings } from "./http.ts";
 export type { List } from "./list.ts";
+export type { AboutError, Handlers, Listener, ListenFilter } from "./listen.ts";
 export type * from "./types.ts";
 
 type Limit = {
@@ -73,6 +87,21 @@ export class Hyphen {
   readonly problems = {
     /** The open ones, the newest first. */
     list: (filter: ProblemFilter & Limit = {}): List<Problem> => this.#list(["problems"], filter, 500),
+  };
+
+  /**
+   * Tells your program what happens, from now on. Hyphen remembers under this
+   * name how far it is, so after a break it goes on where it was. An event can
+   * come twice then, but none is left out.
+   */
+  listen(name: string, filter: ListenFilter = {}): Listener {
+    return new Listener(name, filter, this.#http);
+  }
+  /** The names that this key listens with. */
+  readonly listeners = {
+    list: (): Promise<ListenerInfo[]> => this.#http.get(["listeners"]),
+    /** For one that you don't need any more. With the same name it starts from now on. */
+    end: async (name: string): Promise<void> => void (await this.#http.delete(["listeners", name])),
   };
 
   /** What each device measured last. */

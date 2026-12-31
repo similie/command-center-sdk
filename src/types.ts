@@ -140,5 +140,39 @@ export type Problem = {
   detail: Record<string, unknown>;
 };
 
+/** What each kind of event is about. */
+export type EventData = {
+  /** A device measured something. `late` when it had to wait for a connection. */
+  reading: Reading;
+  /** A device said how it is: its battery, its signal and so on, in `content`. */
+  heartbeat: Reading;
+  /** A device that was silent speaks again. Hyphen looks once a minute. */
+  online: Device;
+  /** A device was silent for longer than its profile allows, usually 15 minutes. */
+  offline: Device;
+  /** It started, or it ended when `endedAt` is there. */
+  problem: Problem;
+};
+export type EventKind = keyof EventData;
+export type HyphenEvent<Kind extends EventKind = EventKind> = {
+  [One in Kind]: {
+    /** The same when it comes twice. */
+    id: string;
+    kind: One;
+    /** When Hyphen noticed it. */
+    at: string;
+    data: EventData[One];
+  };
+}[Kind];
+/** Events that Hyphen doesn't have any more, because the program was away for longer than 30 days. */
+export type Gap = { from: string; to: string };
+export type ListenerInfo = {
+  name: string;
+  /** When its program asked last. */
+  heardAt: string;
+  /** Since when something waits that it isn't done with, whether it is for it or not. Null when there is nothing. */
+  behindSince: string | null;
+};
+
 /** One part of a list. `next` is the cursor of the part after it, or null at the end. */
 export type Page<T> = { items: T[]; next: string | null };
