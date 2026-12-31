@@ -7,7 +7,7 @@ const hyphen = new Hyphen({ url: process.env.HYPHEN_URL, key: process.env.HYPHEN
 const [site] = process.argv.slice(2);
 
 const { app, hyphen: server } = await hyphen.about();
-console.log(`"${app.name}" on Hyphen ${server.version}. It may see ${app.sites ? `${app.sites.length} sites` : "the whole fleet"}.\n`);
+console.log(`"${app.name}" on Hyphen ${server.version}. It may see ${app.sites ? "only some sites" : "the whole fleet"}.\n`);
 
 for (const { name, devices, online } of await hyphen.sites.list()) console.log(`${name}: ${online} of ${devices} devices online`);
 
