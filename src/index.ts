@@ -1,6 +1,7 @@
 import { Http, type Query, type Settings } from "./http.ts";
 import { List } from "./list.ts";
 import { Listener, type ListenFilter } from "./listen.ts";
+import { giveOrder, type OrderOptions, valueOf } from "./order.ts";
 import type {
   About,
   Device,
@@ -8,6 +9,7 @@ import type {
   Highlight,
   Latest,
   ListenerInfo,
+  Order,
   Page,
   Problem,
   Profile,
@@ -19,6 +21,7 @@ export { HyphenError } from "./error.ts";
 export type { Settings } from "./http.ts";
 export type { List } from "./list.ts";
 export type { AboutError, Handlers, Listener, ListenFilter } from "./listen.ts";
+export type { OrderOptions } from "./order.ts";
 export type * from "./types.ts";
 
 type Limit = {
@@ -104,6 +107,14 @@ export class Hyphen {
     end: async (name: string): Promise<void> => void (await this.#http.delete(["listeners", name])),
   };
 
+  /** What this app told devices to do. `hyphen.device(…).run(…)` gives one. */
+  readonly orders = {
+    /** How far it is, by its `id`. */
+    get: (id: string): Promise<Order> => this.#http.get(["orders", id]),
+    /** Takes back one that can still go out. One that is out stays as it is, so look at its `state`. */
+    cancel: (id: string): Promise<Order> => this.#http.delete(["orders", id]),
+  };
+
   /** What each device measured last. */
   latest(filter: LatestFilter & Limit = {}): List<Latest> {
     return this.#list(["latest"], filter, 200);
@@ -139,6 +150,19 @@ export class OneDevice {
     const { items } = await this.#http.get<Page<Latest>>(["latest"], { device: this.#device });
     // Without such a device there is an error, so there is always one.
     return items[0]!;
+  }
+
+  /**
+   * Runs one of its functions, for a key that may do that. It gives the order
+   * with the answer of the device, and fails when the device refused it or
+   * didn't answer. With `later` it can also still be `waiting`.
+   */
+  async run(name: string, value?: string | number, options?: OrderOptions): Promise<Order> {
+    return giveOrder(this.#http, this.#device, { function: name, value: valueOf(value) }, options);
+  }
+  /** Asks the device for one of its variables, now. What it measures is in `latest()`, which is quicker. */
+  async ask(variable: string, options?: OrderOptions): Promise<Order> {
+    return giveOrder(this.#http, this.#device, { variable }, options);
   }
 
   /** What it sent. For a long time, go through it with `for await`. */

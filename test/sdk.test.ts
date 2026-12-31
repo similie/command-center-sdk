@@ -118,6 +118,8 @@ describe("the SDK", { concurrency: true }, () => {
     const { hyphen } = await pretend(say(302, "", { location: `${thief.url}/api/apps/v1` }));
     await fails(() => hyphen.about(), new RegExp(`sends on to ${thief.url}\\. Use that`), 302);
     assert.equal(thief.asked.length, 0, "the key goes nowhere else");
+    const broken = await pretend(say(502, { message: "The API can't be reached" }), { retries: 0 });
+    await fails(() => broken.hyphen.about(), /^The API can't be reached$/, 502);
     for (const [status, body] of [[404, "<html>"], [404, { message: "Not Found" }], [200, "<html>"]] as const) {
       const other = await pretend(say(status, body));
       await fails(() => other.hyphen.about(), /no Command Center with apps/, status);

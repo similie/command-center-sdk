@@ -223,7 +223,7 @@ describe("listening", { concurrency: true }, () => {
   test("a mistake shows at once, and its listeners can be seen and ended", async () => {
     const { hyphen, asked } = await pretend((req) => (req.method === "GET" ? [{ name: "a", heardAt: "x", behindSince: null }] : { name: "a" }));
     const listener = hyphen.listen("a");
-    assert.throws(() => listener.on("readings" as "reading", () => {}), /There is reading, heartbeat, online, offline, problem, gap and error/);
+    assert.throws(() => listener.on("readings" as "reading", () => {}), /There is reading, heartbeat, online, offline, problem, answer, gap and error/);
     assert.throws(() => listener.on("reading", undefined as never), /Give a function/);
     await listener.stop();
     assert.equal(asked.length, 0, "without an event it asks nothing");

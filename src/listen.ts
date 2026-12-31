@@ -31,7 +31,7 @@ export type Handlers = {
 type Handler = (...given: any[]) => unknown;
 type News = { events: HyphenEvent[]; place: string; gap: Gap | null };
 
-const KINDS: EventKind[] = ["reading", "heartbeat", "online", "offline", "problem"];
+const KINDS: EventKind[] = ["reading", "heartbeat", "online", "offline", "problem", "answer"];
 /** Hyphen answers earlier when something happens. */
 const WAIT = 25;
 const AT_ONCE = 100;

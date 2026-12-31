@@ -140,6 +140,39 @@ export type Problem = {
   detail: Record<string, unknown>;
 };
 
+/**
+ * How far an order is:
+ * - `waiting`: it goes out after the next message of the device.
+ * - `sent`: it is out, and the device can still answer.
+ * - `answered`: the device answered. What that means is up to its firmware.
+ * - `refused`: the device said that it didn't do it. Hyphen only knows that when somebody described this answer.
+ * - `unanswered`: it went out and no answer came, so nobody knows whether it worked.
+ * - `expired`: the device wasn't heard in time, so it never went out.
+ * - `canceled`: by your program, by an admin, or by a newer one. With a `sentAt` it was out already.
+ */
+export type OrderState = "waiting" | "sent" | "answered" | "refused" | "unanswered" | "expired" | "canceled";
+
+/** One use of a function of a device, or one question for a variable. */
+export type Order = {
+  id: string;
+  device: DeviceInShort;
+  kind: "function" | "variable";
+  name: string;
+  /** What was sent with it. */
+  value: string | null;
+  state: OrderState;
+  /** What the device answered. Always a text, such as "1250". */
+  answer: string | null;
+  /** Of the answer, when somebody described the function or the variable. */
+  unit: string | null;
+  /** Why the device refused it, when somebody described that. */
+  reason: string | null;
+  givenAt: string;
+  sentAt: string | null;
+  /** While it waits: after this moment it doesn't go out any more. */
+  until: string | null;
+};
+
 /** What each kind of event is about. */
 export type EventData = {
   /** A device measured something. `late` when it had to wait for a connection. */
@@ -152,6 +185,8 @@ export type EventData = {
   offline: Device;
   /** It started, or it ended when `endedAt` is there. */
   problem: Problem;
+  /** What came of an order that this app gave. When an answer comes very late, there is a second one. */
+  answer: Order;
 };
 export type EventKind = keyof EventData;
 export type HyphenEvent<Kind extends EventKind = EventKind> = {

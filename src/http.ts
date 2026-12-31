@@ -169,10 +169,10 @@ export class Http {
       const error = new HyphenError(body?.message ?? "Hyphen got too many questions", { status });
       return { error, after: seconds > MOST_SECONDS ? undefined : seconds >= 0 ? seconds * 1000 : null };
     }
-    if (FOR_A_MOMENT.includes(status)) {
-      return { error: new HyphenError(`Hyphen at ${where} isn't there right now (${status})`, { status }), after: null };
-    }
     const said = typeof body?.message === "string" ? body.message : undefined;
+    if (FOR_A_MOMENT.includes(status)) {
+      return { error: new HyphenError(said ?? `Hyphen at ${where} isn't there right now (${status})`, { status }), after: null };
+    }
     // Its own answers say what is missing. This one comes from a version without apps, or from something else.
     if (response.ok || (status === 404 && (!said || said === "Not Found"))) {
       return { error: new HyphenError(`There is no Command Center with apps at ${where}. They came with version 2.3.0`, { status }) };
