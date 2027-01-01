@@ -163,7 +163,7 @@ export type Order = {
   state: OrderState;
   /** What the device answered. Always a text, such as "1250". */
   answer: string | null;
-  /** Of the answer, when somebody described the function or the variable. */
+  /** Of a variable, when somebody described it. What a function answers says how it went. */
   unit: string | null;
   /** Why the device refused it, when somebody described that. */
   reason: string | null;

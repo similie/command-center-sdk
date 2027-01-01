@@ -233,7 +233,11 @@ hyphen.listen("gates").on("answer", async ({ device, name, state, answer }) => {
 });
 ```
 
-**An order goes out once.** When the connection breaks in the middle, the SDK asks again with the same `id`, and Hyphen
+A device counts as online until it was silent for a while, 15 minutes unless its profile says otherwise. So an order
+can also go out while the device restarts and isn't listening. Then it ends as `unanswered`. With `later`, it goes out again after
+the next message of the device if its function is described as "Safe to repeat" in Command Center.
+
+**When your program asks again, it is still one order.** When the connection breaks in the middle, the SDK asks again with the same `id`, and Hyphen
 knows it. Give it an `id` of your own to be safe over a restart of your program as well. Then it is easy to act on what
 happens, although an event can come twice:
 

@@ -40,9 +40,9 @@ const short = ({ url }: { url: string }) => url.replace("/api/apps/v1", "");
 
 describe("orders", { concurrency: true }, () => {
   test("a function runs, and the answer of the device comes back", async () => {
-    const { gate: one, asked, bodies } = await gate(["sent", "sent", "answered"], { answer: "40", unit: "%" });
+    const { gate: one, asked, bodies } = await gate(["sent", "sent", "answered"], { answer: "40" });
     const order = await one.run("openGate", 40);
-    assert.deepEqual([order.state, order.answer, order.unit], ["answered", "40", "%"]);
+    assert.deepEqual([order.state, order.answer, order.unit], ["answered", "40", null]);
     const [{ id, ...body }] = bodies;
     assert.deepEqual(body, { function: "openGate", value: "40", wait: 25 });
     assert.equal(order.id, id);
