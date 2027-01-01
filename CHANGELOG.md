@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- The types no longer need those of Node.js or of a browser to be there
+
 ## 0.1.0
 
 The first version. It needs Command Center 2.3.0 or later.

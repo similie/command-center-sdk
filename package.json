@@ -1,6 +1,6 @@
 {
   "name": "@similie/command-center-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Work with a Hyphen Command Center fleet from your own programs",
   "keywords": ["hyphen", "iot", "devices", "sensors", "fleet", "mqtt"],
   "license": "MIT",

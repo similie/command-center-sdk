@@ -34,18 +34,16 @@ jobs:
           name=$(jq -r .name package.json)
           version=$(jq -r .version package.json)
           new=false
-          status=$(curl -sS --retry 3 -o "$RUNNER_TEMP/npm.json" -w '%{http_code}' "https://registry.npmjs.org/$name")
-          if [ "$status" = 404 ]; then
-            echo "::notice::npm doesn't know $name yet. Somebody has to publish the first version by hand, after that it goes by itself."
-          elif [ "$status" != 200 ]; then
-            echo "::error::npm answered with $status"
-            exit 1
-          elif jq -e --arg version "$version" '.versions | has($version)' "$RUNNER_TEMP/npm.json" > /dev/null; then
-            echo "$version is on npm already."
-          else
-            echo "$version is new."
-            new=true
-          fi
+          # Each version by itself, because npm's page about the whole package can be minutes behind.
+          asks() { curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$name/$1"; }
+          this=$(asks "$version")
+          any=$(asks latest)
+          case "$this $any" in
+            "200 "*) echo "$version is on npm already." ;;
+            "404 200") echo "$version is new."; new=true ;;
+            "404 404") echo "::notice::npm doesn't know $name yet. Somebody has to publish the first version by hand, after that it goes by itself." ;;
+            *) echo "::error::npm answered with $this and $any"; exit 1 ;;
+          esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "new=$new" >> "$GITHUB_OUTPUT"
 

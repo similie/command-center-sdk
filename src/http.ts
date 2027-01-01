@@ -19,6 +19,7 @@ type How = {
   /** How much longer than usual the answer may take, in milliseconds. */
   longer?: number;
   retries?: number;
+  /** @internal So that the types need neither Node.js nor a browser. */
   signal?: AbortSignal;
 };
 export type Outcome<T> =
@@ -94,7 +95,8 @@ export class Http {
   }
 
   /** `path` is made of names that can have any character. */
-  async attempt<T>(method: string, path: string[], { query = {}, body, longer = 0, retries = this.#retries, signal }: How = {}): Promise<Outcome<T>> {
+  async attempt<T>(method: string, path: string[], how: How = {}): Promise<Outcome<T>> {
+    const { query = {}, body, longer = 0, retries = this.#retries, signal } = how;
     // An address drops these, and then it would be another question.
     const odd = path.find((part) => typeof part !== "string" || /^\.{0,2}$/.test(part));
     if (odd !== undefined) throw new HyphenError(`Nothing is called "${odd}"`);
