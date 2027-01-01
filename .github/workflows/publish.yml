@@ -1,0 +1,85 @@
+name: Test and publish
+
+# Publishes to npm when the version in package.json isn't there yet. npm trusts this file of this repository
+# ("Trusted publishing" in the settings of the package), so there is no token. Don't rename it without changing it there.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: publish
+
+jobs:
+  test:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+
+  look:
+    name: Is this version new?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+      new: ${{ steps.look.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: look
+        run: |
+          name=$(jq -r .name package.json)
+          version=$(jq -r .version package.json)
+          new=false
+          status=$(curl -sS --retry 3 -o "$RUNNER_TEMP/npm.json" -w '%{http_code}' "https://registry.npmjs.org/$name")
+          if [ "$status" = 404 ]; then
+            echo "::notice::npm doesn't know $name yet. Somebody has to publish the first version by hand, after that it goes by itself."
+          elif [ "$status" != 200 ]; then
+            echo "::error::npm answered with $status"
+            exit 1
+          elif jq -e --arg version "$version" '.versions | has($version)' "$RUNNER_TEMP/npm.json" > /dev/null; then
+            echo "$version is on npm already."
+          else
+            echo "$version is new."
+            new=true
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish to npm
+    needs: [test, look]
+    if: needs.look.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # This is how npm knows that it is this workflow.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      # Builds and tests it once more first, see prepublishOnly in package.json.
+      - run: npm publish
+
+  release:
+    name: Make a release on GitHub
+    needs: [look, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.look.outputs.version }}

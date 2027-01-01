@@ -3,3 +3,5 @@ dist
 .env*
 .DS_Store
 *.tgz
+# What examples/export.mjs writes
+*.jsonl

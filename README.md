@@ -1,39 +1,66 @@
 # Command Center SDK
 
-Work with a [Hyphen Command Center](https://github.com/similie/hyphen-command-center) fleet
-from your own programs, in TypeScript or JavaScript: its sites, its devices, what they
-measured, what is wrong with them, and what happens right now. Your program can also run
-functions on devices.
+[![npm](https://img.shields.io/npm/v/@similie/command-center-sdk)](https://www.npmjs.com/package/@similie/command-center-sdk)
+[![Tests](https://github.com/similie/command-center-sdk/actions/workflows/publish.yml/badge.svg?branch=main)](https://github.com/similie/command-center-sdk/actions/workflows/publish.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-It needs Node.js 22 or later and Command Center 2.3.0 or later, and it brings no other
-packages with it.
+Work with a [Hyphen Command Center](https://github.com/similie/hyphen-command-center) fleet from your own programs,
+in TypeScript or JavaScript. Hyphen looks after sensors and controllers in the field. With this SDK, your program can:
 
-```sh
-npm install @similie/command-center-sdk
-```
+- **Read** sites, devices, problems, and everything that the devices measured
+- **Listen** to what happens, a moment after it does, without missing anything while it was away
+- **Tell devices what to do**, such as opening a gate, and wait for the answer
 
-```ts
-import { Hyphen } from "@similie/command-center-sdk";
+It needs Node.js 22 or later and Command Center 2.3.0 or later. It brings no other packages with it.
 
-const hyphen = new Hyphen({ url: "https://hyphen.example.org", key: process.env.HYPHEN_KEY });
+**Contents:** [Start](#start) · [The key](#the-key) · [Read](#what-you-can-read) · [Listen](#listen) ·
+[Tell a device what to do](#tell-a-device-what-to-do) · [Errors](#when-something-goes-wrong) ·
+[Settings and limits](#settings-and-limits) · [Without the SDK](#without-the-sdk) · [Examples](#examples) ·
+[Versions](#versions) · [Working on it](#working-on-it)
 
-for (const device of await hyphen.devices.list({ site: "River North" })) {
-  console.log(device.name, device.online ? "is online" : "was last heard at " + device.heardAt);
-}
-```
+## Start
+
+1. In Command Center, an admin opens **Agents > Apps**, presses **Add an app** and copies the key.
+
+2. Install the SDK:
+
+   ```sh
+   npm install @similie/command-center-sdk
+   ```
+
+3. Put this in a file called `fleet.mjs`, with the address of your own Command Center:
+
+   ```js
+   import { Hyphen } from "@similie/command-center-sdk";
+
+   const hyphen = new Hyphen({ url: "https://hyphen.example.org", key: process.env.HYPHEN_KEY });
+
+   for (const { name, online } of await hyphen.devices.list()) {
+     console.log(name, online ? "is online" : "is offline");
+   }
+
+   hyphen.listen("my-first-program").on("reading", ({ device, values }) => {
+     console.log(device.name, values.map(({ name, value, unit }) => `${name}: ${value ?? "–"} ${unit}`).join(", "));
+   });
+   ```
+
+4. Start it. It shows your devices, and then every reading that comes in, until you press Ctrl+C:
+
+   ```sh
+   HYPHEN_KEY=<the key> node fleet.mjs
+   ```
 
 ## The key
 
-An admin makes one in Command Center, under Agents → Apps. They choose which sites the
-program may see, whether it only reads or also runs functions, and how long the key works.
-They can pause or end it at any moment.
+An admin decides what each key may do: which sites it sees, whether it only reads or also runs functions, and how
+long it works. They can pause or end it at any moment.
 
-Whoever has the key can read those devices, and switch them if the key allows that. So treat it as a password: give it to the
-program in its environment, never in its code, and only use an address with `https`. This is
-for programs on a server. In a web page everybody could read the key, so there it refuses to
-start.
+**Treat it as a password.** Whoever has it can read those devices, and switch them if the key allows that.
 
-Give every program a key of its own. Then you can stop one without the others.
+- Give it to the program in its environment, never in its code.
+- Only use an address with `https`.
+- Use it in programs on a server. In a web page everybody could read the key, so the SDK refuses to start there.
+- Give every program a key of its own. Then you can stop one without the others.
 
 ## What you can read
 
@@ -183,6 +210,7 @@ program that doesn't hear anything any more.
 ## Tell a device what to do
 
 A real device in the field does it: a pump starts, a gate opens. For this, the key needs "Also run functions".
+Nobody is asked first, so your program has to be sure.
 
 ```ts
 const gate = hyphen.device("Upper gate");
@@ -255,8 +283,7 @@ happens, although an event can come twice:
 })
 ```
 
-An app can give 60 orders a minute, and 10 can wait for one device that is offline. In Command Center, the history of a device
-shows which app gave an order.
+In Command Center, the history of a device shows which app gave an order.
 
 ## When something goes wrong
 
@@ -274,10 +301,35 @@ try {
 }
 ```
 
-When Hyphen can't be reached for a moment, such as during an update, it tries again by itself:
-4 times, and each time after a longer wait. `new Hyphen({ …, retries: 0, timeout: 5000 })`
-changes that. An app can ask 600 times a minute, and listening has a count of its own. After that it
-waits as long as Hyphen says.
+When Hyphen can't be reached for a moment, such as during an update, the SDK tries again by itself, and each time
+after a longer wait. When there are too many questions, it waits as long as Hyphen says. You only get an error once
+that didn't help.
+
+## Settings and limits
+
+```ts
+new Hyphen({ url, key, timeout: 30_000, retries: 4 });
+```
+
+| Setting | |
+| --- | --- |
+| `url` | the address of Command Center, such as `https://hyphen.example.org` |
+| `key` | the key of the app |
+| `timeout` | how long one question may take, in milliseconds. Usually 30,000 |
+| `retries` | how often it tries again when Hyphen can't be reached. Usually 4, and 0 is never. A listener goes on for as long as it takes |
+
+| Each app has | |
+| --- | --- |
+| questions | 600 a minute |
+| listening | 600 a minute, on a count of its own |
+| orders to devices | 60 a minute |
+| orders that wait for one device that is offline | 10, each for up to a day |
+| events that it can still get after a break | 30 days |
+
+**Types** for all of it come along, such as `Device`, `Reading`, `Order` and `HyphenEvent`. They are in
+[`src/types.ts`](src/types.ts).
+
+**CommonJS:** the SDK is an ES module. `require("@similie/command-center-sdk")` works too, from Node.js 22.12 on.
 
 ## Without the SDK
 
@@ -323,20 +375,42 @@ anything, ask again with the same `id`, or the device can get it twice. `DELETE 
 
 ## Examples
 
-In [`examples`](examples). To try one from a copy of this repository:
+| In [`examples`](examples) | |
+| --- | --- |
+| [`look.mjs`](examples/look.mjs) | shows sites, devices, their last values and open problems |
+| [`export.mjs`](examples/export.mjs) | writes all readings of a device to a file |
+| [`listen.mjs`](examples/listen.mjs) | prints what happens, and goes on where it was when you start it again |
+| [`order.mjs`](examples/order.mjs) | runs a function of a device, or asks it for a variable |
+
+To try one from a copy of this repository:
 
 ```sh
 pnpm install && pnpm build
-HYPHEN_URL=https://hyphen.example.org HYPHEN_KEY=… node examples/look.mjs
+HYPHEN_URL=https://hyphen.example.org HYPHEN_KEY=<the key> node examples/look.mjs
 ```
 
-`look.mjs` shows the fleet, `export.mjs` writes all readings of a device to a file, `listen.mjs` prints
-what happens, and `order.mjs` runs a function or asks for a variable.
+## Versions
+
+What changed is in the [changelog](CHANGELOG.md). While the version starts with 0, a change that can break your program
+raises the second number, such as from 0.1 to 0.2. Hyphen only ever adds to the addresses under `/api/apps/v1`, so an
+update of Command Center doesn't break the SDK that you have.
 
 ## Working on it
 
-`pnpm test` compiles it, checks all types and runs the tests against a stand-in for Command
-Center. No test reaches a real one.
+You need Node.js 22 or later and [pnpm](https://pnpm.io).
+
+```sh
+pnpm install
+pnpm test
+```
+
+`pnpm test` compiles it, checks all types and runs the tests against a stand-in for Command Center. No test reaches a
+real one. Problems and ideas are welcome as an [issue](https://github.com/similie/command-center-sdk/issues), and so are
+pull requests.
+
+**To publish a version,** raise it in `package.json` and `src/version.ts`, say in `CHANGELOG.md` what changed, and push
+to `main`. When the tests pass and npm doesn't have that version yet, GitHub publishes it and makes a release of it.
+No npm token is kept anywhere: npm trusts the workflow [`publish.yml`](.github/workflows/publish.yml) of this repository.
 
 ## License
 
